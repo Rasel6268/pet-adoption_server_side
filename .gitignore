@@ -1,0 +1,7 @@
+ Example .gitignore for backend secrets
+.env
+# Dependency directories
+node_modules/
+*.key
+*.pem
+*.cert
