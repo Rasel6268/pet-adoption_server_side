@@ -30,6 +30,7 @@ const client = new MongoClient(uri, {
 async function run() {
     const database = client.db('pet_adaptionDB')
     const userCollection = database.collection('user')
+    const petCollection = database.collection('pets')
   try {
     //store user
     app.post('/user_store',async(req,res)=>{
@@ -44,6 +45,23 @@ async function run() {
         }
         const userRes = await userCollection.insertOne(userinfo)
         res.status(201).send(userRes)
+    })
+    app.post('/add-pet',async(req,res)=>{
+      const petInfo = req.body
+      const result = await petCollection.insertOne(petInfo)
+      res.status(201).send(result)
+    })
+    app.get('all-pet',async(req,res)=>{
+      const all_pet = await petCollection.find().toArray()
+      res.send(all_pet)
+    })
+    app.get('mypet',async(req,res)=>{
+      const {email} = req.query
+      const filter = {
+        addedBy: email
+      }
+      const mypet = await petCollection.find(filter).toArray()
+      res.send(mypet)
     })
    
     // Send a ping to confirm a successful connection
