@@ -32,8 +32,16 @@ async function run() {
     const userCollection = database.collection('user')
   try {
     //store user
-    app.post('store_user',async(req,res)=>{
+    app.post('/user_store',async(req,res)=>{
         const userinfo = req.body
+        const email = userinfo.email
+        const filter = {
+            email
+        }
+        const userExisit = await userCollection.findOne(filter)
+        if(userExisit){
+            return res.send({message: "user Already Store"})
+        }
         const userRes = await userCollection.insertOne(userinfo)
         res.status(201).send(userRes)
     })
