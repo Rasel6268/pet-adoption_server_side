@@ -2,7 +2,7 @@ const express = require('express')
 const cors = require('cors')
 const app = express()
 const port = process.env.POST || 5000
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config()
 
 //middleware
@@ -31,6 +31,8 @@ async function run() {
     const database = client.db('pet_adaptionDB')
     const userCollection = database.collection('user')
     const petCollection = database.collection('pets')
+    const campaignCollection = database.collection('donation_campaign')
+    const petAdoptionRequestCollection = database.collection('petAdoptionRequest')
   try {
     //store user
     app.post('/user_store',async(req,res)=>{
@@ -55,13 +57,36 @@ async function run() {
       const all_pet = await petCollection.find().toArray()
       res.send(all_pet)
     })
-    app.get('mypet',async(req,res)=>{
+    app.get('/pet_details/:id',async(req,res)=>{
+      const {id} = req.params
+      const filter = {
+        _id: new ObjectId(id)
+      }
+      const  detailsRes = await petCollection.findOne(filter)
+      res.send(detailsRes)
+    })
+    app.get('/mypet',async(req,res)=>{
       const {email} = req.query
       const filter = {
         addedBy: email
       }
       const mypet = await petCollection.find(filter).toArray()
       res.send(mypet)
+    })
+    app.post('/create_donation_campaign',async(req,res)=>{
+      const campaignInfo = req.body
+
+      const campaignRes = await campaignCollection.insertOne(campaignInfo)
+      res.status(201).send(campaignRes)
+    })
+    app.get('/all-pet',async(req,res)=>{
+      const allpet = await petCollection.find().toArray()
+      res.status(200).send(allpet)
+    })
+    app.post('/adoption_requests',async(req,res)=>{
+      const info = req.body
+      const result = await petAdoptionRequestCollection.insertOne(info)
+      res.status(201).send(result)
     })
    
     // Send a ping to confirm a successful connection
