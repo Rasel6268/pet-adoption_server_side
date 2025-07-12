@@ -10,8 +10,8 @@ require('dotenv').config()
 app.use(cors())
 app.use(express.json())
 
-app.get("/",(req,res)=>{
-    res.send("this is server side")
+app.get("/", (req, res) => {
+  res.send("this is server side")
 })
 
 
@@ -28,78 +28,126 @@ const client = new MongoClient(uri, {
 });
 
 async function run() {
-    const database = client.db('pet_adaptionDB')
-    const userCollection = database.collection('user')
-    const petCollection = database.collection('pets')
-    const campaignCollection = database.collection('donation_campaign')
-    const petAdoptionRequestCollection = database.collection('petAdoptionRequest')
+  const database = client.db('pet_adaptionDB')
+  const userCollection = database.collection('user')
+  const petCollection = database.collection('pets')
+  const campaignCollection = database.collection('donation_campaign')
+  const petAdoptionRequestCollection = database.collection('petAdoptionRequest')
   try {
     //store user
-    app.post('/user_store',async(req,res)=>{
-        const userinfo = req.body
-        const email = userinfo.email
-        const filter = {
-            email
-        }
-        const userExisit = await userCollection.findOne(filter)
-        if(userExisit){
-            return res.send({message: "user Already Store"})
-        }
-        const userRes = await userCollection.insertOne(userinfo)
-        res.status(201).send(userRes)
+    app.post('/user_store', async (req, res) => {
+      const userinfo = req.body
+      const email = userinfo.email
+      const filter = {
+        email
+      }
+      const userExisit = await userCollection.findOne(filter)
+      if (userExisit) {
+        return res.send({ message: "user Already Store" })
+      }
+      const userRes = await userCollection.insertOne(userinfo)
+      res.status(201).send(userRes)
     })
-    app.post('/add-pet',async(req,res)=>{
+    app.patch('/makeAdmin/:id/role',async(req,res)=>{
+      const {id} = req.params
+      const {role} = req.body
+      if(['admin','user'].includes(role)){
+        return res.status(400).send({message:'message'})
+      }
+      const filter = {
+        _id: new ObjectId(id)
+      }
+      const updateDoc = {
+        $set:{
+          role: role
+        }
+      }
+    })
+    app.get('/alluser',async(req,res)=>{
+      const userRes = await userCollection.find().toArray()
+      res.status(200).send(userRes)
+    })
+    app.post('/add-pet', async (req, res) => {
       const petInfo = req.body
       const result = await petCollection.insertOne(petInfo)
       res.status(201).send(result)
     })
-    app.get('all-pet',async(req,res)=>{
+    app.get('all-pet', async (req, res) => {
       const all_pet = await petCollection.find().toArray()
       res.send(all_pet)
     })
-    app.get('/pet_details/:id',async(req,res)=>{
-      const {id} = req.params
+    app.get('/pet_details/:id', async (req, res) => {
+      const { id } = req.params
       const filter = {
         _id: new ObjectId(id)
       }
-      const  detailsRes = await petCollection.findOne(filter)
+      const detailsRes = await petCollection.findOne(filter)
       res.send(detailsRes)
     })
-    app.get('/mypet',async(req,res)=>{
-      const {email} = req.query
+    app.get('/mypet', async (req, res) => {
+      const { email } = req.query
       const filter = {
         addedBy: email
       }
       const mypet = await petCollection.find(filter).toArray()
       res.send(mypet)
     })
-    app.post('/create_donation_campaign',async(req,res)=>{
+    app.post('/create_donation_campaign', async (req, res) => {
       const campaignInfo = req.body
 
       const campaignRes = await campaignCollection.insertOne(campaignInfo)
       res.status(201).send(campaignRes)
     })
-    app.get('/all-pet',async(req,res)=>{
+    app.get('/mycampaign', async (req, res) => {
+      const { email } = req.query
+      const filter = {
+        createdBy: email
+      }
+      const result = await campaignCollection.find(filter).toArray()
+      res.status(200).send(result)
+    })
+    app.get('/allcampaign', async (req, res) => {
+
+      const result = await campaignCollection.find().toArray()
+      res.status(200).send(result)
+    })
+    app.get('/donation_details/:id', async (req, res) => {
+      const { id } = req.params
+      const filter = {
+        _id: new ObjectId(id)
+      }
+      const result = await campaignCollection.findOne(filter)
+      res.status(200).send(result)
+    })
+    app.get('/all-pet', async (req, res) => {
       const allpet = await petCollection.find().toArray()
       res.status(200).send(allpet)
     })
-    app.post('/adoption_requests',async(req,res)=>{
+    app.post('/adoption_requests', async (req, res) => {
       const info = req.body
       const result = await petAdoptionRequestCollection.insertOne(info)
       res.status(201).send(result)
     })
-   
+    app.get('/applied_pet', async (req, res) => {
+      const email = req.query.email
+      const filter = {
+        petOwner: email
+      }
+      const requestpet = await petAdoptionRequestCollection.find(filter).toArray()
+      res.status(200).send(requestpet)
+    })
+
     // Send a ping to confirm a successful connection
     // await client.db("admin").command({ ping: 1 });
     // console.log("Pinged your deployment. You successfully connected to MongoDB!");
   } finally {
-   
+
   }
 }
 run().catch(console.dir);
 
 
-app.listen(port,()=>{
-    console.log(`this is server link http://localhost:${port}`)
+app.listen(port, () => {
+  console.log(`this is server link http://localhost:${port}`)
 })
 
