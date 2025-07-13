@@ -48,21 +48,7 @@ async function run() {
       const userRes = await userCollection.insertOne(userinfo)
       res.status(201).send(userRes)
     })
-    app.patch('/makeAdmin/:id/role',async(req,res)=>{
-      const {id} = req.params
-      const {role} = req.body
-      if(['admin','user'].includes(role)){
-        return res.status(400).send({message:'message'})
-      }
-      const filter = {
-        _id: new ObjectId(id)
-      }
-      const updateDoc = {
-        $set:{
-          role: role
-        }
-      }
-    })
+   
     app.get('/alluser',async(req,res)=>{
       const userRes = await userCollection.find().toArray()
       res.status(200).send(userRes)
@@ -128,6 +114,48 @@ async function run() {
       const result = await petAdoptionRequestCollection.insertOne(info)
       res.status(201).send(result)
     })
+  app.patch('/update_status/:id', async (req, res) => {
+  const { id } = req.params;
+  const { action, petId } = req.body;
+
+  const requestFilter = {
+    _id: new ObjectId(id),
+  };
+
+  const petFilter = {
+    _id: new ObjectId(petId),
+  };
+
+  const updateDoc = {
+    $set: {
+      status: action,
+    },
+  };
+
+  const updateDoc_pet = {
+    $set: {
+      adopted: action === "accepted"
+    },
+  };
+  console.log(updateDoc)
+
+  try {
+    if (action === 'Accept') {
+      const result = await petAdoptionRequestCollection.updateOne(requestFilter, updateDoc);
+      await petCollection.updateOne(petFilter, updateDoc_pet);
+      res.send(result);
+    } else {
+      const result = await petAdoptionRequestCollection.updateOne(requestFilter, updateDoc);
+     const data =  await petCollection.updateOne(petFilter, updateDoc_pet); 
+     console.log(data)
+      res.send(result);
+    }
+  } catch (error) {
+    console.error('Update failed:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
     app.get('/applied_pet', async (req, res) => {
       const email = req.query.email
       const filter = {
