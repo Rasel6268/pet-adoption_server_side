@@ -3,12 +3,18 @@ const cors = require("cors");
 const app = express();
 const port = process.env.POST || 5000;
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+const jwt = require("jsonwebtoken");
+const cookieParser = require('cookie-parser')
 require("dotenv").config();
 
 //middleware
 
-app.use(cors());
+app.use(cors({
+  origin: ['http://localhost:5173'],
+  credentials: true
+}));
 app.use(express.json());
+app.use(cookieParser())
 
 app.get("/", (req, res) => {
   res.send("this is server side");
@@ -33,6 +39,17 @@ async function run() {
   const petAdoptionRequestCollection =
     database.collection("petAdoptionRequest");
   try {
+    app.post("/jwt", async (req, res) => {
+      const { email } = req.body;
+       const token = jwt.sign({ email }, process.env.JWT_SECRET_CODE, {
+      expiresIn: "1d",
+    });
+      res.cookie('token',token,{
+        httpOnly:true,
+        secure: true,
+      })
+      res.status(200).send({ success: true, token });
+    });
     //store user
     app.post("/user_store", async (req, res) => {
       const userinfo = req.body;
@@ -57,7 +74,7 @@ async function run() {
       const result = await petCollection.insertOne(petInfo);
       res.status(201).send(result);
     });
-    app.get("all-pet", async (req, res) => {
+    app.get("/all-pet", async (req, res) => {
       const all_pet = await petCollection.find().toArray();
       res.send(all_pet);
     });
