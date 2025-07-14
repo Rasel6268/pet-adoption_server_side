@@ -137,7 +137,7 @@ async function run() {
       adopted: action === "accepted"
     },
   };
-  console.log(updateDoc)
+  
 
   try {
     if (action === 'Accept') {
@@ -146,8 +146,7 @@ async function run() {
       res.send(result);
     } else {
       const result = await petAdoptionRequestCollection.updateOne(requestFilter, updateDoc);
-     const data =  await petCollection.updateOne(petFilter, updateDoc_pet); 
-     console.log(data)
+      await petCollection.updateOne(petFilter, updateDoc_pet); 
       res.send(result);
     }
   } catch (error) {
