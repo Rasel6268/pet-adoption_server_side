@@ -1,20 +1,18 @@
-const express = require('express')
-const cors = require('cors')
-const app = express()
-const port = process.env.POST || 5000
-const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-require('dotenv').config()
+const express = require("express");
+const cors = require("cors");
+const app = express();
+const port = process.env.POST || 5000;
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+require("dotenv").config();
 
 //middleware
 
-app.use(cors())
-app.use(express.json())
+app.use(cors());
+app.use(express.json());
 
 app.get("/", (req, res) => {
-  res.send("this is server side")
-})
-
-
+  res.send("this is server side");
+});
 
 const uri = `mongodb+srv://${process.env.DB_USER_NAME}:${process.env.DB_PASS}@webdevwithraseldb.abql54r.mongodb.net/?retryWrites=true&w=majority&appName=WebDevWithRaselDB`;
 
@@ -24,157 +22,178 @@ const client = new MongoClient(uri, {
     version: ServerApiVersion.v1,
     strict: true,
     deprecationErrors: true,
-  }
+  },
 });
 
 async function run() {
-  const database = client.db('pet_adaptionDB')
-  const userCollection = database.collection('user')
-  const petCollection = database.collection('pets')
-  const campaignCollection = database.collection('donation_campaign')
-  const petAdoptionRequestCollection = database.collection('petAdoptionRequest')
+  const database = client.db("pet_adaptionDB");
+  const userCollection = database.collection("user");
+  const petCollection = database.collection("pets");
+  const campaignCollection = database.collection("donation_campaign");
+  const petAdoptionRequestCollection =
+    database.collection("petAdoptionRequest");
   try {
     //store user
-    app.post('/user_store', async (req, res) => {
-      const userinfo = req.body
-      const email = userinfo.email
+    app.post("/user_store", async (req, res) => {
+      const userinfo = req.body;
+      const email = userinfo.email;
       const filter = {
-        email
-      }
-      const userExisit = await userCollection.findOne(filter)
+        email,
+      };
+      const userExisit = await userCollection.findOne(filter);
       if (userExisit) {
-        return res.send({ message: "user Already Store" })
+        return res.send({ message: "user Already Store" });
       }
-      const userRes = await userCollection.insertOne(userinfo)
-      res.status(201).send(userRes)
-    })
-   
-    app.get('/alluser',async(req,res)=>{
-      const userRes = await userCollection.find().toArray()
-      res.status(200).send(userRes)
-    })
-    app.post('/add-pet', async (req, res) => {
-      const petInfo = req.body
-      const result = await petCollection.insertOne(petInfo)
-      res.status(201).send(result)
-    })
-    app.get('all-pet', async (req, res) => {
-      const all_pet = await petCollection.find().toArray()
-      res.send(all_pet)
-    })
-    app.get('/pet_details/:id', async (req, res) => {
-      const { id } = req.params
+      const userRes = await userCollection.insertOne(userinfo);
+      res.status(201).send(userRes);
+    });
+
+    app.get("/alluser", async (req, res) => {
+      const userRes = await userCollection.find().toArray();
+      res.status(200).send(userRes);
+    });
+    app.post("/add-pet", async (req, res) => {
+      const petInfo = req.body;
+      const result = await petCollection.insertOne(petInfo);
+      res.status(201).send(result);
+    });
+    app.get("all-pet", async (req, res) => {
+      const all_pet = await petCollection.find().toArray();
+      res.send(all_pet);
+    });
+    app.get("/pet_details/:id", async (req, res) => {
+      const { id } = req.params;
       const filter = {
-        _id: new ObjectId(id)
-      }
-      const detailsRes = await petCollection.findOne(filter)
-      res.send(detailsRes)
-    })
-    app.get('/mypet', async (req, res) => {
-      const { email } = req.query
+        _id: new ObjectId(id),
+      };
+      const detailsRes = await petCollection.findOne(filter);
+      res.send(detailsRes);
+    });
+    app.get("/mypet", async (req, res) => {
+      const { email } = req.query;
       const filter = {
-        addedBy: email
-      }
-      const mypet = await petCollection.find(filter).toArray()
-      res.send(mypet)
-    })
-    app.post('/create_donation_campaign', async (req, res) => {
-      const campaignInfo = req.body
+        addedBy: email,
+      };
+      const mypet = await petCollection.find(filter).toArray();
+      res.send(mypet);
+    });
+    app.post("/create_donation_campaign", async (req, res) => {
+      const campaignInfo = req.body;
 
-      const campaignRes = await campaignCollection.insertOne(campaignInfo)
-      res.status(201).send(campaignRes)
-    })
-    app.get('/mycampaign', async (req, res) => {
-      const { email } = req.query
+      const campaignRes = await campaignCollection.insertOne(campaignInfo);
+      res.status(201).send(campaignRes);
+    });
+    app.get("/mycampaign", async (req, res) => {
+      const { email } = req.query;
       const filter = {
-        createdBy: email
-      }
-      const result = await campaignCollection.find(filter).toArray()
-      res.status(200).send(result)
-    })
-    app.get('/allcampaign', async (req, res) => {
-
-      const result = await campaignCollection.find().toArray()
-      res.status(200).send(result)
-    })
-    app.get('/donation_details/:id', async (req, res) => {
-      const { id } = req.params
+        createdBy: email,
+      };
+      const result = await campaignCollection.find(filter).toArray();
+      res.status(200).send(result);
+    });
+    app.get("/allcampaign", async (req, res) => {
+      const result = await campaignCollection.find().toArray();
+      res.status(200).send(result);
+    });
+    app.get("/donation_details/:id", async (req, res) => {
+      const { id } = req.params;
       const filter = {
-        _id: new ObjectId(id)
+        _id: new ObjectId(id),
+      };
+      const result = await campaignCollection.findOne(filter);
+      res.status(200).send(result);
+    });
+    app.get("/all-pet", async (req, res) => {
+      const allpet = await petCollection.find().toArray();
+      res.status(200).send(allpet);
+    });
+    app.post("/adoption_requests", async (req, res) => {
+      const info = req.body;
+      const result = await petAdoptionRequestCollection.insertOne(info);
+      res.status(201).send(result);
+    });
+    app.patch("/makeAdmin/:id/role", async (req, res) => {
+      const { id } = req.params;
+      const { role } = req.body;
+      if (!["admin", "user"].includes(role)) {
+        return res.status(400).send({ message: "invalid role" });
       }
-      const result = await campaignCollection.findOne(filter)
-      res.status(200).send(result)
-    })
-    app.get('/all-pet', async (req, res) => {
-      const allpet = await petCollection.find().toArray()
-      res.status(200).send(allpet)
-    })
-    app.post('/adoption_requests', async (req, res) => {
-      const info = req.body
-      const result = await petAdoptionRequestCollection.insertOne(info)
-      res.status(201).send(result)
-    })
-  app.patch('/update_status/:id', async (req, res) => {
-  const { id } = req.params;
-  const { action, petId } = req.body;
-
-  const requestFilter = {
-    _id: new ObjectId(id),
-  };
-
-  const petFilter = {
-    _id: new ObjectId(petId),
-  };
-
-  const updateDoc = {
-    $set: {
-      status: action,
-    },
-  };
-
-  const updateDoc_pet = {
-    $set: {
-      adopted: action === "accepted"
-    },
-  };
-  
-
-  try {
-    if (action === 'Accept') {
-      const result = await petAdoptionRequestCollection.updateOne(requestFilter, updateDoc);
-      await petCollection.updateOne(petFilter, updateDoc_pet);
-      res.send(result);
-    } else {
-      const result = await petAdoptionRequestCollection.updateOne(requestFilter, updateDoc);
-      await petCollection.updateOne(petFilter, updateDoc_pet); 
-      res.send(result);
-    }
-  } catch (error) {
-    console.error('Update failed:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
-});
-
-    app.get('/applied_pet', async (req, res) => {
-      const email = req.query.email
       const filter = {
-        petOwner: email
+        _id: new ObjectId(id),
+      };
+      const updateUserDoc = {
+        $set: {
+          role: role,
+        },
+      };
+      const resUser = await userCollection.updateOne(filter, updateUserDoc);
+      res.send(resUser);
+    });
+    app.patch("/update_status/:id", async (req, res) => {
+      const { id } = req.params;
+      const { action, petId } = req.body;
+
+      const requestFilter = {
+        _id: new ObjectId(id),
+      };
+
+      const petFilter = {
+        _id: new ObjectId(petId),
+      };
+
+      const updateDoc = {
+        $set: {
+          status: action,
+        },
+      };
+
+      const updateDoc_pet = {
+        $set: {
+          adopted: action === "accepted",
+        },
+      };
+
+      try {
+        if (action === "Accept") {
+          const result = await petAdoptionRequestCollection.updateOne(
+            requestFilter,
+            updateDoc
+          );
+          await petCollection.updateOne(petFilter, updateDoc_pet);
+          res.send(result);
+        } else {
+          const result = await petAdoptionRequestCollection.updateOne(
+            requestFilter,
+            updateDoc
+          );
+          await petCollection.updateOne(petFilter, updateDoc_pet);
+          res.send(result);
+        }
+      } catch (error) {
+        console.error("Update failed:", error);
+        res.status(500).json({ error: "Internal Server Error" });
       }
-      const requestpet = await petAdoptionRequestCollection.find(filter).toArray()
-      res.status(200).send(requestpet)
-    })
+    });
+
+    app.get("/applied_pet", async (req, res) => {
+      const email = req.query.email;
+      const filter = {
+        petOwner: email,
+      };
+      const requestpet = await petAdoptionRequestCollection
+        .find(filter)
+        .toArray();
+      res.status(200).send(requestpet);
+    });
 
     // Send a ping to confirm a successful connection
     // await client.db("admin").command({ ping: 1 });
     // console.log("Pinged your deployment. You successfully connected to MongoDB!");
   } finally {
-
   }
 }
 run().catch(console.dir);
 
-
 app.listen(port, () => {
-  console.log(`this is server link http://localhost:${port}`)
-})
-
+  console.log(`this is server link http://localhost:${port}`);
+});
