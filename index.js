@@ -20,6 +20,22 @@ app.get("/", (req, res) => {
   res.send("this is server side");
 });
 
+
+const verifyJWT = (req,res,next) =>{
+  const {token} = req.cookies
+  if(!token){
+      return res.status(401).send({ message: "Unauthorized: No token" });
+  }
+   jwt.verify(token,process.env.JWT_SECRET_CODE,(err,decoded)=>{
+    if(err){
+      return res.status(403).send({ message: "Forbidden: Invalid token" });
+    }
+     req.decoded = decoded;
+    next()
+   })
+
+}
+
 const uri = `mongodb+srv://${process.env.DB_USER_NAME}:${process.env.DB_PASS}@webdevwithraseldb.abql54r.mongodb.net/?retryWrites=true&w=majority&appName=WebDevWithRaselDB`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -86,8 +102,12 @@ async function run() {
       const detailsRes = await petCollection.findOne(filter);
       res.send(detailsRes);
     });
-    app.get("/mypet", async (req, res) => {
+    app.get("/mypet",verifyJWT, async (req, res) => {
       const { email } = req.query;
+      const decodedEmail = req.decoded?.email
+      if(decodedEmail !== email){
+         return res.status(403).send({ message: "Forbidden: Email mismatch" });
+      }
       const filter = {
         addedBy: email,
       };
