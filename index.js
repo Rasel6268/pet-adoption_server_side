@@ -124,6 +124,19 @@ async function run() {
           .send({ message: "Something went wrong.", error: error.message });
       }
     });
+    app.get('/mydonations',async(req,res)=>{
+      const {email} = req.query
+      const filter = ({
+        email
+    })
+    const result = await  peymentCollection.find(filter).toArray()
+    res.send(result)
+  })
+   app.get('/alldonations',async(req,res)=>{
+     
+    const result = await  peymentCollection.find().toArray()
+    res.send(result)
+  })
     app.post("/jwt", async (req, res) => {
       const { email } = req.body;
       const token = jwt.sign({ email }, process.env.JWT_SECRET_CODE, {
