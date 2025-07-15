@@ -4,37 +4,40 @@ const app = express();
 const port = process.env.POST || 5000;
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const jwt = require("jsonwebtoken");
-const cookieParser = require('cookie-parser')
+const cookieParser = require("cookie-parser");
+
 require("dotenv").config();
+
+const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
 //middleware
 
-app.use(cors({
-  origin: ['http://localhost:5173'],
-  credentials: true
-}));
+app.use(
+  cors({
+    origin: ["http://localhost:5173"],
+    credentials: true,
+  })
+);
 app.use(express.json());
-app.use(cookieParser())
+app.use(cookieParser());
 
 app.get("/", (req, res) => {
   res.send("this is server side");
 });
 
-
-const verifyJWT = (req,res,next) =>{
-  const {token} = req.cookies
-  if(!token){
-      return res.status(401).send({ message: "Unauthorized: No token" });
+const verifyJWT = (req, res, next) => {
+  const { token } = req.cookies;
+  if (!token) {
+    return res.status(401).send({ message: "Unauthorized: No token" });
   }
-   jwt.verify(token,process.env.JWT_SECRET_CODE,(err,decoded)=>{
-    if(err){
+  jwt.verify(token, process.env.JWT_SECRET_CODE, (err, decoded) => {
+    if (err) {
       return res.status(403).send({ message: "Forbidden: Invalid token" });
     }
-     req.decoded = decoded;
-    next()
-   })
-
-}
+    req.decoded = decoded;
+    next();
+  });
+};
 
 const uri = `mongodb+srv://${process.env.DB_USER_NAME}:${process.env.DB_PASS}@webdevwithraseldb.abql54r.mongodb.net/?retryWrites=true&w=majority&appName=WebDevWithRaselDB`;
 
@@ -54,16 +57,82 @@ async function run() {
   const campaignCollection = database.collection("donation_campaign");
   const petAdoptionRequestCollection =
     database.collection("petAdoptionRequest");
+  const peymentCollection = database.collection("allpeyment");
   try {
+    //strip payment intent
+    app.post("/create-payment-intent", async (req, res) => {
+      const { amount } = req.body;
+
+      try {
+        const paymentIntent = await stripe.paymentIntents.create({
+          amount: parseInt(amount), //
+          currency: "usd",
+          payment_method_types: ["card"],
+        });
+
+        res.json({ clientSecret: paymentIntent.client_secret });
+      } catch (error) {
+        console.error("Stripe error:", error);
+        res.status(500).json({ error: error.message });
+      }
+    });
+    //store peyment
+
+    app.post("/store_payment", async (req, res) => {
+      const { donationId, email, amount, transactionsId, payment_method } =
+        req.body;
+
+      const filter = {
+        _id: new ObjectId(donationId),
+      };
+
+      const updateDoc = {
+        $inc: {
+          donatedAmount: parseFloat(amount),
+        },
+      };
+
+      try {
+        
+        await campaignCollection.updateOne(filter, updateDoc);
+
+       
+        const paymentData = {
+          donationId,
+          email,
+          amount: parseFloat(amount),
+          transactionsId,
+          payment_method,
+          donation_at: new Date(),
+          donation_at_string: new Date().toISOString(),
+        };
+
+        const result = await peymentCollection.insertOne(paymentData);
+
+        if (result.insertedId) {
+          res.send({
+            paymentId: result.insertedId,
+            message: "🎉 Donation recorded successfully!",
+          });
+        } else {
+          res.status(500).send({ message: "Failed to save payment." });
+        }
+      } catch (error) {
+        console.error("Store payment error:", error.message);
+        res
+          .status(500)
+          .send({ message: "Something went wrong.", error: error.message });
+      }
+    });
     app.post("/jwt", async (req, res) => {
       const { email } = req.body;
-       const token = jwt.sign({ email }, process.env.JWT_SECRET_CODE, {
-      expiresIn: "1d",
-    });
-      res.cookie('token',token,{
-        httpOnly:true,
+      const token = jwt.sign({ email }, process.env.JWT_SECRET_CODE, {
+        expiresIn: "1d",
+      });
+      res.cookie("token", token, {
+        httpOnly: true,
         secure: true,
-      })
+      });
       res.status(200).send({ success: true, token });
     });
     //store user
@@ -102,11 +171,11 @@ async function run() {
       const detailsRes = await petCollection.findOne(filter);
       res.send(detailsRes);
     });
-    app.get("/mypet",verifyJWT, async (req, res) => {
+    app.get("/mypet", verifyJWT, async (req, res) => {
       const { email } = req.query;
-      const decodedEmail = req.decoded?.email
-      if(decodedEmail !== email){
-         return res.status(403).send({ message: "Forbidden: Email mismatch" });
+      const decodedEmail = req.decoded?.email;
+      if (decodedEmail !== email) {
+        return res.status(403).send({ message: "Forbidden: Email mismatch" });
       }
       const filter = {
         addedBy: email,
@@ -139,6 +208,31 @@ async function run() {
       };
       const result = await campaignCollection.findOne(filter);
       res.status(200).send(result);
+    });
+    app.post("/create-payment-intent", async (req, res) => {
+      const { amount } = req.body;
+
+      try {
+        const paymentIntent = await stripe.paymentIntents.create({
+          amount,
+          currency: "usd",
+          payment_method_types: ["card"],
+        });
+
+        res.json({ clientSecret: paymentIntent.client_secret });
+      } catch (error) {
+        res.status(500).json({ error: error.message });
+      }
+    });
+    app.post("/store-payment", async (req, res) => {
+      const { donationId, email, amount, transactionsId, payment_method } =
+        req.body;
+      const filter = {
+        _id: new ObjectId(donationId),
+      };
+      const updateDoc = {
+        $in: {},
+      };
     });
     app.get("/all-pet", async (req, res) => {
       const allpet = await petCollection.find().toArray();
