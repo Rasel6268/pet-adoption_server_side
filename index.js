@@ -25,20 +25,6 @@ app.get("/", (req, res) => {
   res.send("this is server side");
 });
 
-const verifyJWT = (req, res, next) => {
-  const { token } = req.cookies;
-  if (!token) {
-    return res.status(401).send({ message: "Unauthorized: No token" });
-  }
-  jwt.verify(token, process.env.JWT_SECRET_CODE, (err, decoded) => {
-    if (err) {
-      return res.status(403).send({ message: "Forbidden: Invalid token" });
-    }
-    req.decoded = decoded;
-    next();
-  });
-};
-
 const uri = `mongodb+srv://${process.env.DB_USER_NAME}:${process.env.DB_PASS}@webdevwithraseldb.abql54r.mongodb.net/?retryWrites=true&w=majority&appName=WebDevWithRaselDB`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -58,6 +44,37 @@ async function run() {
   const petAdoptionRequestCollection =
     database.collection("petAdoptionRequest");
   const peymentCollection = database.collection("allpeyment");
+
+  const verifyJWT = (req, res, next) => {
+    const { token } = req.cookies;
+    if (!token) {
+      return res.status(401).send({ message: "Unauthorized: No token" });
+    }
+    jwt.verify(token, process.env.JWT_SECRET_CODE, (err, decoded) => {
+      if (err) {
+        return res.status(403).send({ message: "Forbidden: Invalid token" });
+      }
+      req.decoded = decoded;
+      next();
+    });
+  };
+  const verifyAdmin = async (req, res, next) => {
+    const email = req.decoded?.email;
+
+    if (!email) {
+      return res
+        .status(401)
+        .send({ message: "Unauthorized: No email found in token" });
+    }
+
+    const user = await userCollection.findOne({ email });
+
+    if (!user || user.role !== "admin") {
+      return res.status(403).send({ message: "Forbidden Access" });
+    }
+
+    next();
+  };
   try {
     //strip payment intent
     app.post("/create-payment-intent", async (req, res) => {
@@ -79,8 +96,15 @@ async function run() {
     //store peyment
 
     app.post("/store_payment", async (req, res) => {
-      const { donationId, email, amount, transactionsId, payment_method } =
-        req.body;
+      const {
+        donationId,
+        donerName,
+        pet,
+        email,
+        amount,
+        transactionsId,
+        payment_method,
+      } = req.body;
 
       const filter = {
         _id: new ObjectId(donationId),
@@ -93,12 +117,12 @@ async function run() {
       };
 
       try {
-        
         await campaignCollection.updateOne(filter, updateDoc);
 
-       
         const paymentData = {
           donationId,
+          donerName,
+          pet,
           email,
           amount: parseFloat(amount),
           transactionsId,
@@ -124,19 +148,18 @@ async function run() {
           .send({ message: "Something went wrong.", error: error.message });
       }
     });
-    app.get('/mydonations',async(req,res)=>{
-      const {email} = req.query
-      const filter = ({
-        email
-    })
-    const result = await  peymentCollection.find(filter).toArray()
-    res.send(result)
-  })
-   app.get('/alldonations',async(req,res)=>{
-     
-    const result = await  peymentCollection.find().toArray()
-    res.send(result)
-  })
+    app.get("/mydonations", async (req, res) => {
+      const { email } = req.query;
+      const filter = {
+        email,
+      };
+      const result = await peymentCollection.find(filter).toArray();
+      res.send(result);
+    });
+    app.get("/alldonations", verifyJWT, verifyAdmin, async (req, res) => {
+      const result = await peymentCollection.find().toArray();
+      res.send(result);
+    });
     app.post("/jwt", async (req, res) => {
       const { email } = req.body;
       const token = jwt.sign({ email }, process.env.JWT_SECRET_CODE, {
@@ -167,10 +190,35 @@ async function run() {
       const userRes = await userCollection.find().toArray();
       res.status(200).send(userRes);
     });
+    app.get("/userRole", async (req, res) => {
+      const email = req.query.email;
+      const filter = {
+        email: email,
+      };
+      const user = await userCollection.findOne(filter);
+      res.send(user);
+    });
     app.post("/add-pet", async (req, res) => {
       const petInfo = req.body;
       const result = await petCollection.insertOne(petInfo);
       res.status(201).send(result);
+    });
+    app.get("/not_adoptpet", async (req, res) => {
+      const query = {
+        adopted: false,
+      };
+      const { search = "", category = "" } = req.query;
+      if (search) {
+        query.name = { $regex: search, $options: "i" };
+      }
+      if (category) {
+        query["category.value"] = category;
+      }
+      const avilablePet = await petCollection
+        .find(query)
+        .sort({ created_at: -1 })
+        .toArray();
+      res.send(avilablePet);
     });
     app.get("/all-pet", async (req, res) => {
       const all_pet = await petCollection.find().toArray();
@@ -210,6 +258,74 @@ async function run() {
       const result = await campaignCollection.find(filter).toArray();
       res.status(200).send(result);
     });
+    app.get("/detailsCampaign/:id", async (req, res) => {
+      const { id } = req.params;
+      const filter = {
+        _id: new ObjectId(id),
+      };
+      const detailsCampaign = await campaignCollection.findOne(filter);
+      res.send(detailsCampaign);
+    });
+    app.put("/edit_campaign/:id", async (req, res) => {
+      try {
+        const { id } = req.params;
+        const updatedData = req.body;
+
+        const filter = { _id: new ObjectId(id) };
+        const updateDoc = {
+          $set: {
+            petName: updatedData.petName,
+            imageUrl: updatedData.imageUrl,
+            maxDonation: parseFloat(updatedData.maxDonation),
+            lastDate: updatedData.lastDate,
+            shortDescription: updatedData.shortDescription,
+            longDescription: updatedData.longDescription,
+            updatedBy: updatedData.updatedBy,
+            updated_at: updatedData.updated_at,
+          },
+        };
+
+        const result = await campaignCollection.updateOne(filter, updateDoc);
+
+        if (result.modifiedCount > 0) {
+          res.send({ success: true, message: "Campaign updated successfully" });
+        } else {
+          res.status(404).send({
+            success: false,
+            message: "No changes made or campaign not found",
+          });
+        }
+      } catch (error) {
+        console.error("Error updating campaign:", error);
+        res
+          .status(500)
+          .send({ success: false, message: "Internal Server Error" });
+      }
+    });
+
+    app.patch("/update_campaign_status/:id", async (req, res) => {
+      const { id } = req.params;
+      const { status } = req.body;
+
+      const result = await campaignCollection.updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { status: status } }
+      );
+      res.send(result);
+    });
+    app.get("/campaign_donors/:id", async (req, res) => {
+      const campaignId = req.params.id;
+      
+      const filter = {
+        donationId : campaignId
+      }
+     
+        const donors = await peymentCollection
+          .find(filter)
+          .toArray();
+        res.send(donors);
+      
+    });
     app.get("/allcampaign", async (req, res) => {
       const result = await campaignCollection.find().toArray();
       res.status(200).send(result);
@@ -222,32 +338,8 @@ async function run() {
       const result = await campaignCollection.findOne(filter);
       res.status(200).send(result);
     });
-    app.post("/create-payment-intent", async (req, res) => {
-      const { amount } = req.body;
 
-      try {
-        const paymentIntent = await stripe.paymentIntents.create({
-          amount,
-          currency: "usd",
-          payment_method_types: ["card"],
-        });
-
-        res.json({ clientSecret: paymentIntent.client_secret });
-      } catch (error) {
-        res.status(500).json({ error: error.message });
-      }
-    });
-    app.post("/store-payment", async (req, res) => {
-      const { donationId, email, amount, transactionsId, payment_method } =
-        req.body;
-      const filter = {
-        _id: new ObjectId(donationId),
-      };
-      const updateDoc = {
-        $in: {},
-      };
-    });
-    app.get("/all-pet", async (req, res) => {
+    app.get("/all-pet", verifyJWT, verifyAdmin, async (req, res) => {
       const allpet = await petCollection.find().toArray();
       res.status(200).send(allpet);
     });
@@ -256,23 +348,28 @@ async function run() {
       const result = await petAdoptionRequestCollection.insertOne(info);
       res.status(201).send(result);
     });
-    app.patch("/makeAdmin/:id/role", async (req, res) => {
-      const { id } = req.params;
-      const { role } = req.body;
-      if (!["admin", "user"].includes(role)) {
-        return res.status(400).send({ message: "invalid role" });
+    app.patch(
+      "/makeAdmin/:id/role",
+      verifyJWT,
+      verifyAdmin,
+      async (req, res) => {
+        const { id } = req.params;
+        const { role } = req.body;
+        if (!["admin", "user"].includes(role)) {
+          return res.status(400).send({ message: "invalid role" });
+        }
+        const filter = {
+          _id: new ObjectId(id),
+        };
+        const updateUserDoc = {
+          $set: {
+            role: role,
+          },
+        };
+        const resUser = await userCollection.updateOne(filter, updateUserDoc);
+        res.send(resUser);
       }
-      const filter = {
-        _id: new ObjectId(id),
-      };
-      const updateUserDoc = {
-        $set: {
-          role: role,
-        },
-      };
-      const resUser = await userCollection.updateOne(filter, updateUserDoc);
-      res.send(resUser);
-    });
+    );
     app.patch("/update_status/:id", async (req, res) => {
       const { id } = req.params;
       const { action, petId } = req.body;
