@@ -204,21 +204,40 @@ async function run() {
       res.status(201).send(result);
     });
     app.get("/not_adoptpet", async (req, res) => {
-      const query = {
-        adopted: false,
-      };
-      const { search = "", category = "" } = req.query;
-      if (search) {
-        query.name = { $regex: search, $options: "i" };
+      try {
+        const { search = "", category = "", page = 1, limit = 10 } = req.query;
+        const query = { adopted: false };
+
+        if (search) {
+          query.name = { $regex: search, $options: "i" };
+        }
+        if (category) {
+          query["category.value"] = category;
+        }
+
+        const skip = (parseInt(page) - 1) * parseInt(limit);
+        const total = await petCollection.countDocuments(query);
+
+        const pets = await petCollection
+          .find(query)
+          .sort({ created_at: -1 })
+          .skip(skip)
+          .limit(parseInt(limit))
+          .toArray();
+
+        res.send({
+          success: true,
+          data: pets,
+          total,
+          page: parseInt(page),
+          totalPages: Math.ceil(total / limit),
+        });
+      } catch (error) {
+        console.error("Error fetching pets:", error);
+        res
+          .status(500)
+          .send({ success: false, message: "Internal server error" });
       }
-      if (category) {
-        query["category.value"] = category;
-      }
-      const avilablePet = await petCollection
-        .find(query)
-        .sort({ created_at: -1 })
-        .toArray();
-      res.send(avilablePet);
     });
     app.get("/all-pet", async (req, res) => {
       const all_pet = await petCollection.find().toArray();
