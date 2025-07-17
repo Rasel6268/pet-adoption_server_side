@@ -251,6 +251,24 @@ async function run() {
       const detailsRes = await petCollection.findOne(filter);
       res.send(detailsRes);
     });
+    app.delete("/pet/:id", async (req, res) => {
+      const { id } = req.params;
+
+      const result = await petCollection.deleteOne({ _id: new ObjectId(id) });
+
+      if (result.deletedCount > 0) {
+        return res.send({
+          success: true,
+          deletedCount: result.deletedCount,
+          message: "Pet deleted successfully.",
+        });
+      } else {
+        return res.status(404).send({
+          success: false,
+          message: "Pet not found.",
+        });
+      }
+    });
     app.get("/mypet", verifyJWT, async (req, res) => {
       const { email } = req.query;
       const decodedEmail = req.decoded?.email;
@@ -260,13 +278,15 @@ async function run() {
       const filter = {
         addedBy: email,
       };
-      const mypet = await petCollection.find(filter).toArray();
+      const mypet = await petCollection
+        .find(filter)
+        .sort({ created_at: -1 })
+        .toArray();
       res.send(mypet);
     });
     app.put("/update_pet/:id", async (req, res) => {
       const { id } = req.params;
       const updatedData = req.body;
-      console.log(updatedData);
 
       const filter = { _id: new ObjectId(id) };
       const updateDoc = {
@@ -440,6 +460,18 @@ async function run() {
         .toArray();
 
       res.send(campaigns);
+      console.log(campaigns);
+    });
+    app.get("/all_donation_campaign", async (req, res) => {
+      const campaign = await campaignCollection.find().toArray();
+      res.send(campaign);
+    });
+    app.delete("/delete_campaign/:id", async (req, res) => {
+      const { id } = req.params;
+      const result = await campaignCollection.deleteOne({
+        _id: new ObjectId(id),
+      });
+      res.send(result);
     });
     app.get("/donation_details/:id", async (req, res) => {
       const { id } = req.params;
