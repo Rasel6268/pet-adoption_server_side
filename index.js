@@ -244,6 +244,56 @@ async function run() {
       const mypet = await petCollection.find(filter).toArray();
       res.send(mypet);
     });
+    app.put("/update_pet/:id", async (req, res) => {
+      const { id } = req.params;
+      const updatedData = req.body;
+      console.log(updatedData);
+
+      const filter = { _id: new ObjectId(id) };
+      const updateDoc = {
+        $set: {
+          name: updatedData.name,
+          age: updatedData.age,
+          category: updatedData.category,
+          location: updatedData.location,
+          shortDescription: updatedData.shortDescription,
+          longDescription: updatedData.longDescription,
+          image: updatedData.image,
+          update_by: updatedData.update_by,
+          update_at: updatedData.update_at,
+        },
+      };
+
+      const result = await petCollection.updateOne(filter, updateDoc);
+
+      res.send(result);
+    });
+
+    app.delete("/delete_pet/:id", async (req, res) => {
+      try {
+        const { id } = req.params;
+        const result = await petCollection.deleteOne({
+          _id: new ObjectId(id),
+        });
+
+        if (result.deletedCount > 0) {
+          res.send({
+            success: true,
+            message: "Pet campaign deleted successfully.",
+          });
+        } else {
+          res
+            .status(404)
+            .send({ success: false, message: "Campaign not found." });
+        }
+      } catch (error) {
+        console.error("Error deleting pet:", error);
+        res
+          .status(500)
+          .send({ success: false, message: "Internal server error" });
+      }
+    });
+
     app.post("/create_donation_campaign", async (req, res) => {
       const campaignInfo = req.body;
 
@@ -315,16 +365,49 @@ async function run() {
     });
     app.get("/campaign_donors/:id", async (req, res) => {
       const campaignId = req.params.id;
-      
+
       const filter = {
-        donationId : campaignId
+        donationId: campaignId,
+      };
+
+      const donors = await peymentCollection.find(filter).toArray();
+      res.send(donors);
+    });
+    app.delete("/donations/:id/refund", async (req, res) => {
+      const { id } = req.params;
+      const filter = {
+        donationId: id,
+      };
+
+      const donation = await peymentCollection.findOne(filter);
+      if (!donation) {
+        return res.status(404).json({
+          success: false,
+          message: "Donation not found",
+        });
       }
-     
-        const donors = await peymentCollection
-          .find(filter)
-          .toArray();
-        res.send(donors);
-      
+
+      // 1. Process payment provider refund
+      await stripe.refunds.create({
+        payment_intent: donation.transactionId,
+        amount: Math.round(donation.amount * 100),
+      });
+
+      // 2. Update campaign total
+      await campaignCollection.findByIdAndUpdate(donation.campaignId, {
+        $inc: { donatedAmount: -donation.amount },
+      });
+
+      // 3. Mark donation as refunded
+      await peymentCollection.findByIdAndUpdate(donation._id, {
+        status: "refunded",
+        refundedAt: new Date(),
+      });
+
+      res.json({
+        success: true,
+        message: "Refund processed successfully",
+      });
     });
     app.get("/allcampaign", async (req, res) => {
       const result = await campaignCollection.find().toArray();
