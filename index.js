@@ -429,8 +429,17 @@ async function run() {
       });
     });
     app.get("/allcampaign", async (req, res) => {
-      const result = await campaignCollection.find().toArray();
-      res.status(200).send(result);
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 8;
+
+      const campaigns = await campaignCollection
+        .find({})
+        .sort({ created_at: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .toArray();
+
+      res.send(campaigns);
     });
     app.get("/donation_details/:id", async (req, res) => {
       const { id } = req.params;
