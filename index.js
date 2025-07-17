@@ -409,44 +409,43 @@ async function run() {
         donationId: campaignId,
       };
 
-      const donors = await peymentCollection.find(filter).toArray();
-      res.send(donors);
+      await peymentCollection.find(filter).toArray();
+     
     });
     app.delete("/donations/:id/refund", async (req, res) => {
-      const { id } = req.params;
-      const filter = {
-        donationId: id,
-      };
+      try {
+        const { id } = req.params;
 
-      const donation = await peymentCollection.findOne(filter);
-      if (!donation) {
-        return res.status(404).json({
+        // Step 1: Get the donation info from peymentCollection
+        const filter = { _id: new ObjectId(id) };
+        const donation = await peymentCollection.findOne(filter);
+
+        if (!donation) {
+          return res
+            .status(404)
+            .json({ success: false, message: "Donation not found" });
+        }
+
+        // Step 2: Decrease the donated amount from the campaign
+        const updateResult = await campaignCollection.updateOne(
+          { _id: new ObjectId(donation.donationId) },
+          { $inc: { donatedAmount: -donation.amount } }
+        );
+
+        // Step 3: Delete the donation entry
+        await peymentCollection.deleteOne(filter);
+
+        res.json({
+          success: true,
+          message: "Refund processed successfully",
+        });
+      } catch (error) {
+        console.error("Refund error:", error);
+        res.status(500).json({
           success: false,
-          message: "Donation not found",
+          message: "An error occurred while processing the refund",
         });
       }
-
-      // 1. Process payment provider refund
-      await stripe.refunds.create({
-        payment_intent: donation.transactionId,
-        amount: Math.round(donation.amount * 100),
-      });
-
-      // 2. Update campaign total
-      await campaignCollection.findByIdAndUpdate(donation.campaignId, {
-        $inc: { donatedAmount: -donation.amount },
-      });
-
-      // 3. Mark donation as refunded
-      await peymentCollection.findByIdAndUpdate(donation._id, {
-        status: "refunded",
-        refundedAt: new Date(),
-      });
-
-      res.json({
-        success: true,
-        message: "Refund processed successfully",
-      });
     });
     app.get("/allcampaign", async (req, res) => {
       const page = parseInt(req.query.page) || 1;
