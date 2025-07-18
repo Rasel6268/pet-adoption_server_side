@@ -148,6 +148,52 @@ async function run() {
           .send({ message: "Something went wrong.", error: error.message });
       }
     });
+    app.patch('/pets/:id/adopt', async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const result = await petCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { adopted: true } }
+    );
+
+    if (result.modifiedCount === 0) {
+      return res.status(404).json({ message: "Pet not found or already adopted." });
+    }
+
+    res.status(200).json({ message: "Pet marked as adopted successfully." });
+  } catch (error) {
+    console.error('Error updating pet status:', error);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+});
+    app.get("/related-donations/:id", async (req, res) => {
+      const { id } = req.params;
+
+      try {
+        const mainDonation = await campaignCollection.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!mainDonation) {
+          return res.status(404).send({ message: "Donation not found" });
+        }
+
+        const related = await campaignCollection
+          .find({
+            _id: { $ne: new ObjectId(id) },
+            status: "unpaused",
+            petName: { $ne: null },
+          })
+          .limit(3)
+          .toArray();
+
+        res.send(related);
+      } catch (error) {
+        console.error("Error getting related donations:", error);
+        res.status(500).send({ message: "Something went wrong" });
+      }
+    });
     app.get("/mydonations", async (req, res) => {
       const { email } = req.query;
       const filter = {
@@ -410,7 +456,6 @@ async function run() {
       };
 
       await peymentCollection.find(filter).toArray();
-     
     });
     app.delete("/donations/:id/refund", async (req, res) => {
       try {
@@ -459,7 +504,6 @@ async function run() {
         .toArray();
 
       res.send(campaigns);
-      console.log(campaigns);
     });
     app.get("/all_donation_campaign", async (req, res) => {
       const campaign = await campaignCollection.find().toArray();
