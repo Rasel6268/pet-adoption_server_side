@@ -14,8 +14,9 @@ const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
 app.use(
   cors({
-    origin: ["http://localhost:5173"],
+    origin: ["https://pawfect-homes.web.app"],
     credentials: true,
+    
   })
 );
 app.use(express.json());
@@ -298,7 +299,7 @@ async function run() {
       const detailsRes = await petCollection.findOne(filter);
       res.send(detailsRes);
     });
-    app.delete("/pet/:id", async (req, res) => {
+    app.delete("/pet/:id", verifyJWT, async (req, res) => {
       const { id } = req.params;
 
       const result = await petCollection.deleteOne({ _id: new ObjectId(id) });
@@ -355,7 +356,7 @@ async function run() {
       res.send(result);
     });
 
-    app.delete("/delete_pet/:id", async (req, res) => {
+    app.delete("/delete_pet/:id",verifyJWT, async (req, res) => {
       try {
         const { id } = req.params;
         const result = await petCollection.deleteOne({
