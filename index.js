@@ -14,7 +14,7 @@ const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
 app.use(
   cors({
-    origin: ["https://pawfect-homes.web.app"],
+    origin: ['http://localhost:5173'],
     credentials: true,
   })
 );
@@ -237,11 +237,39 @@ async function run() {
       const userRes = await userCollection.insertOne(userinfo);
       res.status(201).send(userRes);
     });
+    app.patch("/update-profile", async(req,res) =>{
+      const {photoURL,name,phoneNumber,address} = req.body
+      const {email} = req.query
+      const filter = {
+        email
+      }
+      const updateDoc = {
+        $set: {
+          Image: photoURL,
+          name: name,
+          phoneNumber: phoneNumber,
+          address: address,
+          update_date: new Date().toISOString()
+          
+        }
+      }
+      console.log(updateDoc)
+      const userInfo = await userCollection.updateOne(filter,updateDoc)
+      res.status(200).send(userInfo)
+    })
 
     app.get("/alluser", async (req, res) => {
       const userRes = await userCollection.find().toArray();
       res.status(200).send(userRes);
     });
+    app.get('/user',async(req,res)=>{
+      const {email} = req.query
+      const doc = {
+        email
+      }
+      const result = await userCollection.findOne(doc)
+      res.send(result)
+    })
     app.get("/userRole", async (req, res) => {
       const email = req.query.email;
       const filter = {
